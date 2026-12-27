@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Auto_Bill</string>
+    <string name="listener_name">Auto_Bill 支付通知监听</string>
+    <string name="capture_channel">账单暂存提醒</string>
+    <string name="capture_description">识别到交易后提醒你补充用途或截图</string>
+    <string name="daily_channel">每日汇总</string>
+    <string name="daily_description">汇总昨日支出和待补用途的账单</string>
+    <string name="capture_title">%1$s ¥%2$s 已暂存</string>
+    <string name="capture_body">要补充用途或详情吗？</string>
+    <string name="action_reply">记用途</string>
+    <string name="reply_hint">输入用途</string>
+    <string name="action_screenshot">现在截图</string>
+    <string name="action_defer">之后再说</string>
+    <string name="reply_saved">已记录：%1$s · ¥%2$s</string>
+    <string name="daily_title">昨日支出 ¥%1$s</string>
+    <string name="daily_body">共 %1$d 笔支出，%2$d 笔待补用途，%3$d 笔待确认</string>
+</resources>
