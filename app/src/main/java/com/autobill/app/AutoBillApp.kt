@@ -8,6 +8,7 @@ import com.autobill.app.data.AppPreferences
 import com.autobill.app.data.AutoBillDatabase
 import com.autobill.app.data.BillRepository
 import com.autobill.app.data.ListenerStatusStore
+import com.autobill.app.data.RawNotificationLogger
 import com.autobill.app.notification.BillAlertNotifier
 import com.autobill.app.worker.DailySummaryWorker
 
@@ -30,5 +31,6 @@ class AppContainer(context: Context) {
         DailySummaryWorker.schedule(context, settings)
     }
     val listenerStatusStore = ListenerStatusStore()
+    val rawNotificationLogger = RawNotificationLogger(context)
     val alertNotifier = BillAlertNotifier(context)
 }

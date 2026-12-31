@@ -9,7 +9,8 @@ data class AppSettings(
     val dailySummaryHour: Int = 10,
     val dailySummaryMinute: Int = 0,
     val autoPopupEnabled: Boolean = true,
-    val autoPopupDelaySeconds: Int = 2
+    val autoPopupDelaySeconds: Int = 2,
+    val rawNotificationLogEnabled: Boolean = true
 )
 
 class AppPreferences(context: Context, private val onScheduleChanged: (AppSettings) -> Unit = {}) {
@@ -20,7 +21,8 @@ class AppPreferences(context: Context, private val onScheduleChanged: (AppSettin
             dailySummaryHour = prefs.getInt("dailySummaryHour", 10),
             dailySummaryMinute = prefs.getInt("dailySummaryMinute", 0),
             autoPopupEnabled = prefs.getBoolean("autoPopupEnabled", true),
-            autoPopupDelaySeconds = prefs.getInt("autoPopupDelaySeconds", 2)
+            autoPopupDelaySeconds = prefs.getInt("autoPopupDelaySeconds", 2),
+            rawNotificationLogEnabled = prefs.getBoolean("rawNotificationLogEnabled", true)
         )
     )
     val state = mutableState.asStateFlow()
@@ -49,6 +51,12 @@ class AppPreferences(context: Context, private val onScheduleChanged: (AppSettin
             .apply()
         mutableState.value = settings
         onScheduleChanged(settings)
+    }
+
+    fun setRawNotificationLogEnabled(enabled: Boolean) {
+        if (enabled == state.value.rawNotificationLogEnabled) return
+        prefs.edit().putBoolean("rawNotificationLogEnabled", enabled).apply()
+        mutableState.value = state.value.copy(rawNotificationLogEnabled = enabled)
     }
 
     fun setAutoPopup(enabled: Boolean, delaySeconds: Int) {

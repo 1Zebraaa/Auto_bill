@@ -92,6 +92,7 @@ class AutoBillViewModel(application: Application) : AndroidViewModel(application
     private val repository = container.repository
     private val alerts = container.alertNotifier
     val settings = container.preferences.state
+    val rawLogStats = container.rawNotificationLogger.stats
     val listener = container.listenerStatusStore.state
     private val notices = Channel<String>(Channel.BUFFERED)
     val messages = notices.receiveAsFlow()
@@ -162,6 +163,7 @@ class AutoBillViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshPermissions(context: Context) {
         today = LocalDate.now()
+        refreshRawLogStats()
         listenerEnabled = isNotificationListenerEnabled(context)
         notificationsEnabled = (Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
@@ -396,6 +398,38 @@ class AutoBillViewModel(application: Application) : AndroidViewModel(application
                 candidate -> "已存为待确认，暂不计入支出"
                 else -> "已补录账单"
             })
+        }
+    }
+
+    fun updateRawNotificationLog(enabled: Boolean) {
+        container.preferences.setRawNotificationLogEnabled(enabled)
+    }
+
+    fun refreshRawLogStats() {
+        viewModelScope.launch { container.rawNotificationLogger.refreshStats() }
+    }
+
+    fun exportRawNotificationLog(context: Context, uri: Uri) {
+        val resolver = context.contentResolver
+        viewModelScope.launch {
+            try {
+                val stats = withContext(Dispatchers.IO) {
+                    val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("无法打开文件")
+                    stream.use { container.rawNotificationLogger.exportTo(it) }
+                }
+                notices.send("已导出原始日志 · ${stats.entryCount} 条")
+            } catch (error: IOException) {
+                notices.send("原始日志导出失败 · ${error.localizedMessage}")
+            } catch (error: SecurityException) {
+                notices.send("无权写入原始日志，请重新选择保存位置")
+            }
+        }
+    }
+
+    fun clearRawNotificationLog() {
+        viewModelScope.launch {
+            container.rawNotificationLogger.clear()
+            notices.send("原始采集日志已清空")
         }
     }
 

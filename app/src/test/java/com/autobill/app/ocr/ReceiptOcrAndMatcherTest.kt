@@ -51,6 +51,80 @@ class ReceiptOcrAndMatcherTest {
     }
 
     @Test
+    fun englishWechatReadsProductMerchantAndWrappedTransactionId() {
+        val result = parse(
+            "WeChat Pay", "Transaction Details", "Payment Successful", "- CNY 18.50",
+            "Current Status", "Completed", "Merchant: Paper Cafe", "Product", "Iced Oat Latte",
+            "Payment Time: 2026-12-26 03:00:12", "Payment Method", "Wallet Balance",
+            "Transaction ID", "4200001234", "5678901234", "All Bills"
+        )
+        assertEquals(OcrImportKind.SINGLE_RECEIPT, result.kind)
+        assertEquals(BillChannel.WECHAT, result.channel)
+        assertEquals(BillDirection.EXPENSE, result.direction)
+        assertEquals(1850L, result.amountCents)
+        assertEquals("Paper Cafe", result.merchant)
+        assertEquals("Iced Oat Latte", result.itemSummary)
+        assertEquals(listOf("Iced Oat Latte", "Paper Cafe"), result.suggestedNotes)
+        assertEquals(time, result.txnTimeMillis)
+        assertEquals("Wallet Balance", result.paymentMethod)
+        assertEquals(txnId, result.platformTxnId)
+    }
+
+    @Test
+    fun englishAlipayReadsOrderNumberAndRefundStatus() {
+        val result = parse(
+            "ALIPAY", "All Bills", "-42.00 RMB", "Payee", "Example Books",
+            "Description: Pocket Atlas", "Created Time", "2026/12/26 03:00:12",
+            "Payment Method: Balance", "Order No.: A2026122603000001", "Current Status: Full Refund"
+        )
+        assertEquals(BillChannel.ALIPAY, result.channel)
+        assertEquals(BillDirection.REFUND, result.direction)
+        assertTrue(result.isRefundStatus)
+        assertEquals(4200L, result.amountCents)
+        assertEquals(time, result.txnTimeMillis)
+        assertEquals("Balance", result.paymentMethod)
+        assertEquals("A2026122603000001", result.platformTxnId)
+        assertEquals("Example Books", result.merchant)
+        assertEquals("Pocket Atlas", result.itemSummary)
+        assertEquals(listOf("Pocket Atlas", "Example Books"), result.suggestedNotes)
+        val income = parse("Alipay", "+10 yuan", "Order ID: A2026122603000002", "Item: Demo Item")
+        assertEquals(BillDirection.INCOME, income.direction)
+        assertEquals(1000L, income.amountCents)
+        assertEquals("A2026122603000002", income.platformTxnId)
+    }
+
+    @Test
+    fun englishBankAndWeixinLabels() {
+        for (bank in listOf("CMB", "China Merchants Bank")) {
+            val receipt = parse(bank, "Transaction Time: 2026-12-26 03:00:12", "RMB 143.84", "Goods: Demo Ticket")
+            assertEquals(BillChannel.CMB, receipt.channel)
+            assertEquals(time, receipt.txnTimeMillis)
+            assertEquals(14384L, receipt.amountCents)
+            assertEquals("Demo Ticket", receipt.itemSummary)
+        }
+        val refund = parse("Weixin Pay", "2.50 CNY", "Current Status: Refunded")
+        assertEquals(BillChannel.WECHAT, refund.channel)
+        assertEquals(BillDirection.REFUND, refund.direction)
+        assertNull(parse("Alipay", "Order No", txnId).amountCents)
+    }
+
+    @Test
+    fun englishSummaryNeverCreatesSinglePayment() {
+        val daily = parse("Daily Summary", "Yesterday's spending", "Total spent: CNY 15.80", "2 transactions")
+        assertEquals(OcrImportKind.SUMMARY_ONLY, daily.kind)
+        assertNull(daily.amountCents)
+        assertEquals(1580L, daily.summaryTotalCents)
+        assertEquals(2, daily.summaryCount)
+        assertEquals(LocalDate.now(zone).minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), daily.txnTimeMillis)
+        val weekly = parse("Weekly spending", "42 yuan")
+        assertEquals(OcrImportKind.SUMMARY_ONLY, weekly.kind)
+        assertNull(weekly.amountCents)
+        assertNull(weekly.txnTimeMillis)
+        assertEquals(4200L, weekly.summaryTotalCents)
+        assertTrue(ReceiptOcrParser.WEEKLY_NOTE in weekly.warnings)
+    }
+
+    @Test
     fun alipayReadsIncomeAndIgnoresMerchantOrderId() {
         val result = parse(
             "支付宝", "全部账单", "星湖书店", "+100.00", "创建时间：2026/12/26 03:00",

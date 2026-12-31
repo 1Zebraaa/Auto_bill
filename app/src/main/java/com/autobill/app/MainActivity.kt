@@ -56,6 +56,9 @@ import com.autobill.app.ui.screens.LedgerScreen
 import com.autobill.app.ui.screens.PendingScreen
 import com.autobill.app.ui.screens.SettingsScreen
 import com.autobill.app.ui.theme.CungenTheme
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<AutoBillViewModel>()
@@ -127,6 +130,13 @@ class MainActivity : ComponentActivity() {
             if (uri != null) model.exportCsv(this, uri)
         }
         val export = { csv.launch("Auto_Bill-${model.today}.csv") }
+        val rawLog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-ndjson")) { uri ->
+            uri?.let { model.exportRawNotificationLog(this, it) }
+        }
+        val exportRawLog = {
+            val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm", Locale.ROOT))
+            rawLog.launch("auto_bill_raw_log_$timestamp.jsonl")
+        }
         val host = remember { SnackbarHostState() }
         LaunchedEffect(host) { model.messages.collect { host.showSnackbar(it) } }
         val holder = rememberSaveableStateHolder()
@@ -139,7 +149,7 @@ class MainActivity : ComponentActivity() {
                         Tab.PENDING -> PendingScreen(model, pick, openListener, requestNotifications)
                         Tab.LEDGER -> LedgerScreen(model, export)
                         Tab.IMPORT -> ImportScreen(model, pick)
-                        Tab.SETTINGS -> SettingsScreen(model, export, openListener, requestNotifications)
+                        Tab.SETTINGS -> SettingsScreen(model, export, exportRawLog, openListener, requestNotifications)
                     }
                 }
                 if (!keyboard) {

@@ -4,6 +4,8 @@ import android.app.TimePickerDialog
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.text.format.Formatter
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
@@ -26,10 +29,12 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,15 +61,20 @@ import com.autobill.app.ui.stamp
 import java.util.Locale
 
 @Composable
-fun SettingsScreen(model: AutoBillViewModel, export: () -> Unit, openListener: () -> Unit, notify: () -> Unit) {
+fun SettingsScreen(
+    model: AutoBillViewModel, export: () -> Unit, exportRawLog: () -> Unit,
+    openListener: () -> Unit, notify: () -> Unit
+) {
     val context = LocalContext.current
     val settings by model.settings.collectAsStateWithLifecycle()
+    val rawStats by model.rawLogStats.collectAsStateWithLifecycle()
     val listener by model.listener.collectAsStateWithLifecycle()
     val enabled = settings.dailySummaryEnabled
     val hour = settings.dailySummaryHour
     val minute = settings.dailySummaryMinute
     val stats = remember(model.ledger) { computeSummary(model.ledger) }
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, bottom = 104.dp),
@@ -73,7 +83,7 @@ fun SettingsScreen(model: AutoBillViewModel, export: () -> Unit, openListener: (
         PageTitle("设置")
         CungenSettingsGroup("通知与采集") {
             SettingsRow(
-                Icons.Outlined.Notifications, "通知使用权", "识别微信、支付宝和招行（95555 短信 / 招行 App）支付通知",
+                Icons.Outlined.Notifications, "通知使用权", "支持中/英文微信、支付宝及招行（95555 短信 / 招行 App）",
                 when {
                     !model.listenerEnabled -> "未授权"
                     listener.connected -> "已连接"
@@ -168,6 +178,27 @@ fun SettingsScreen(model: AutoBillViewModel, export: () -> Unit, openListener: (
                 "查看本月全部账单，按支出合计与存根逐笔核对。CSV 用于手动对账。", divider = false
             ) { model.openLedger(Period.MONTH) }
         }
+        CungenSettingsGroup("全量采集日志（采样调优）") {
+            SettingsRow(
+                Icons.Outlined.Notifications, "记录全部通知到原始日志",
+                "记录本机全部非持续通知（含英文界面）为 JSONL，方便后续筛选补全解析规则",
+                trailing = {
+                    Switch(settings.rawNotificationLogEnabled, onCheckedChange = model::updateRawNotificationLog)
+                }
+            )
+            SettingsRow(
+                Icons.Outlined.Download, "导出原始日志 (JSONL)",
+                "已采集 ${rawStats.entryCount} 条 · ${Formatter.formatFileSize(context, rawStats.sizeBytes)}\n" +
+                    "最近采集 ${rawStats.lastLoggedMillis?.stamp() ?: "暂无"}",
+                "JSONL"
+            ) {
+                if (rawStats.entryCount > 0) exportRawLog()
+                else Toast.makeText(context, "当前暂无原始日志", Toast.LENGTH_SHORT).show()
+            }
+            SettingsRow(
+                Icons.Outlined.Delete, "清空原始日志", "仅清空本机采集日志，不影响已记账单", divider = false
+            ) { confirmClear = true }
+        }
         CungenSettingsGroup("本机与隐私") {
             SettingsRow(
                 Icons.Outlined.Checklist, "监听诊断",
@@ -192,9 +223,23 @@ fun SettingsScreen(model: AutoBillViewModel, export: () -> Unit, openListener: (
             )
             SettingsRow(
                 Icons.Outlined.Lock, "仅在本机处理",
-                "无需联网或全相册权限，不保存截图原件与聊天正文。账单保存在本机，导出位置由你选择。",
+                "零联网权限，不上传任何数据。开启全量采集日志时仅保存在本机私有目录，可随时导出调优或一键清空。",
                 divider = false
             )
         }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("清空全部原始通知日志？") },
+            text = { Text("清空后无法恢复，不影响已记账单。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    model.clearRawNotificationLog()
+                }) { Text("清空", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("取消") } }
+        )
     }
 }

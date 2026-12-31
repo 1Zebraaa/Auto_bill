@@ -189,7 +189,8 @@ private fun ListenerBanner(model: AutoBillViewModel, openListener: () -> Unit, n
         }
         if (expanded || !model.listenerEnabled) {
             Hint(
-                "仅处理微信、支付宝和招行（95555 短信 / 招行 App）的支付通知，不保存聊天正文。" +
+                "支持中/英文微信、支付宝与招行（95555 短信 / 招行 App）的支付通知。" +
+                    "全量采集日志会记录本机全部非持续通知，可在设置中随时开关或清空。" +
                     if (expanded) "在 HyperOS 应用管理中允许自启动，将省电策略设为无限制，并保留支付通知内容。" else "",
                 Modifier.padding(bottom = 8.dp)
             )
